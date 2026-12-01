@@ -35,8 +35,12 @@ Parameters:
 
   Schedule:
     Type: String
-    Default: rate(1 day)
-    Description: EventBridge schedule expression (e.g. rate(1 day) or cron(0 6 * * ? *))
+    Default: cron(0 10 * * ? *)
+    Description: >-
+      EventBridge schedule expression. Use a fixed cron (e.g. cron(0 10 * * ? *)),
+      not rate(1 day) — rate() fires at whatever time-of-day the rule was created,
+      which can drift to land after glassbox-usage-cost-reporter's own fixed run
+      and leave its 1d window permanently empty for this tenant.
 
   ServiceName:
     Type: String

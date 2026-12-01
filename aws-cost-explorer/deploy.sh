@@ -23,7 +23,12 @@
 #                                      a day can never be re-fetched/corrected once
 #                                      written — this shifts the fetch window back so
 #                                      each day is captured only after it has settled)
-#   SCHEDULE=rate(1 day)              (default)
+#   SCHEDULE=cron(0 10 * * ? *)       (default; FIXED 10:00 UTC daily — rate(1 day)
+#                                      used to drift to whatever time-of-day the rule
+#                                      was created, which could land after the reader
+#                                      Lambda's own fixed run and make its 1d window
+#                                      permanently empty; a fixed cron with margin
+#                                      avoids that regardless of deploy time)
 #   OTEL_SERVICE_NAME=aws-cost-reporter
 #   CUSTOM_LABELS=env=prod,team=platform   (optional; extra labels on every exported metric)
 #   RUNTIME=python3.13                (default; override for Lambda runtime upgrades)
@@ -35,7 +40,7 @@ FUNCTION_NAME="${FUNCTION_NAME:-aws-cost-reporter}"
 AWS_REGION="${AWS_REGION:-us-east-1}"
 DAYS_BACK="${DAYS_BACK:-1}"
 CAPTURE_OFFSET_DAYS="${CAPTURE_OFFSET_DAYS:-3}"
-SCHEDULE="${SCHEDULE:-rate(1 day)}"
+SCHEDULE="${SCHEDULE:-cron(0 10 * * ? *)}"
 OTEL_SERVICE_NAME="${OTEL_SERVICE_NAME:-aws-cost-reporter}"
 CUSTOM_LABELS="${CUSTOM_LABELS:-}"
 USE_CF="${USE_CF:-0}"
