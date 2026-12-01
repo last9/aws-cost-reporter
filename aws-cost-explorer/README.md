@@ -2,6 +2,17 @@
 
 Sends AWS cost metrics to Last9 using the Cost Explorer API. No S3 bucket or CUR setup required — data flows within minutes.
 
+## Onboarding a Glassbox tenant onto the Slack cost report
+
+Every Glassbox/TDP tenant should also show up in the `glassbox-usage-cost-reporter`
+daily Slack report. That onboarding flow (deploy this exporter + wire the
+tenant into `glasshouse_config.yaml` + redeploy the reporter) lives in the
+`shipment` repo as `lambda_functions/glassbox-usage-cost-reporter/onboard-tenant.sh`,
+since all Glassbox tenants are deployed from `shipment` already — see that
+script's own docs. It calls this repo's `deploy.sh` directly (pinned to this
+repo's `main` branch), so changes here take effect for onboarding without any
+copy to keep in sync.
+
 ## Prerequisites
 
 - AWS account with billing access
@@ -84,6 +95,10 @@ An account under a promotional or committed AWS credit shows `Credit == -Usage` 
 Cost Explorer's daily cost is an **estimate** that keeps revising for roughly 2-3 days after the day passes — measured live: a Marketplace line item read 47% low the day after capture (`DAYS_BACK=1`/no offset), then settled to its final value by day 3. Each `(tenant, service, region, cost_date)` combination is written to Last9 exactly once, and Last9's TSDB accepts neither backfilled nor overwritten samples for the same labels+timestamp — so a day captured too early can never be corrected afterward.
 
 `CAPTURE_OFFSET_DAYS` (default `3`) shifts the whole fetch window back by this many days, so "yesterday" (with `DAYS_BACK=1`) becomes "3 days ago" — captured only after Cost Explorer's estimate has settled. The tradeoff: the report is `CAPTURE_OFFSET_DAYS` days behind "today" instead of 1. Do not lower this to chase freshness without accepting that recent days will read low until they settle.
+
+### Use a fixed `SCHEDULE`, not `rate(1 day)`
+
+`deploy.sh` defaults `SCHEDULE` to `cron(0 10 * * ? *)` (10:00 UTC). `rate(1 day)` instead fires at whatever time-of-day the EventBridge rule happened to be *created*, which drifts with every deploy. The `glassbox-usage-cost-reporter` Lambda that reads this tenant's cost back out of Last9 runs on its own fixed schedule (15:00 UTC) and needs this Lambda's daily run to land before it — a `rate(1 day)` deployed late in the day can fire after 15:00 UTC and leave that reporter's narrowest ("1d") window permanently empty for this tenant, every day, until the schedule is fixed (confirmed live: locotdp/propgurutdp/multitdp/appen all hit this after being deployed in the evening IST). Keep `SCHEDULE` a fixed `cron(...)` comfortably before 15:00 UTC.
 
 ## Dashboard
 
